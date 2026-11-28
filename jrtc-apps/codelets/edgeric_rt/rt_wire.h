@@ -3,7 +3,7 @@
 // EdgeRIC-RT wire contract (per-TTI synchronized DL scheduling, EdgeRIC NSDI'24 RT-E2 over jbpf).
 //
 // The rt_* contexts are byte-for-byte copies of the gNB structs in
-// ocudu-jbpf/include/srsran/jbpf/jbpf_srsran_contexts.h (jbpf_mac_sched_slot_ctrl_info,
+// include/ocudu/janus/jbpf_srsran_contexts.h of ocudu-jbpf (jbpf_mac_sched_slot_ctrl_info,
 // jbpf_mac_sched_slot_report_info): codelets build against the SDK image headers, which do not have
 // them. rt_action_msg is the action the bridge xApp writes into the rt_act_in control channel; the
 // muApp packs the same layout (edgeric-rt/edgeric_rt/wire.py). Keep all three in step.
@@ -135,6 +135,49 @@ static_assert(__builtin_offsetof(struct rt_report_ctx, ue) == 120, "rt_report_ct
 static_assert(sizeof(struct rt_action_msg) == 168, "rt_action_msg layout");
 static_assert(__builtin_offsetof(struct rt_action_msg, t_src_report_ns) == 24, "rt_action_msg layout");
 static_assert(__builtin_offsetof(struct rt_action_msg, ue) == 40, "rt_action_msg layout");
+#endif
+
+// --- v2: EdgeRIC-RT on the slot-mailbox model (rt_ctrl_mbx) -------------------------------------------------------
+// Copies of the gNB's v2 additions to jbpf_mac_sched_slot_ctrl_info (jbpf_rt_actuation, the fields after ue[]) in
+// ocudu-e3's include/ocudu/janus/jbpf_srsran_contexts.h. The first 208 bytes are rt_ctrl_ctx, unchanged, so rt_ctrl
+// (v1) keeps working on that gNB.
+
+#define RT_MAX_SUBMIT (4)        // = JBPF_RT_MAX_SUBMIT
+#define RT_API_MAILBOX (2)       // = JBPF_RT_API_MAILBOX
+#define RT_TARGET_NEXT (0)       // = JBPF_RT_TARGET_*
+#define RT_TARGET_TTI (1)
+#define RT_TARGET_COUNT (2)
+#define RT_TARGET_AFTER (3)
+#define RT_KIND_DL_UE_WEIGHTS (0) // = JBPF_RT_KIND_DL_UE_WEIGHTS
+
+// One actuation (= jbpf_rt_actuation). 176 bytes.
+struct rt_actuation {
+    uint64_t target;
+    uint64_t t_src_report_ns;
+    uint64_t t_sent_ns;
+    uint32_t request_id;
+    uint32_t validity_slots;
+    uint32_t src_tti;
+    uint32_t flags;
+    uint16_t target_kind;
+    uint16_t n;
+    uint32_t kind;
+    struct rt_ue_action ue[RT_MAX_UES];
+};
+
+// mac_sched_slot_ctrl context of a gNB with the slot mailbox (= jbpf_mac_sched_slot_ctrl_info). 928 bytes.
+struct rt_ctrl_ctx_v2 {
+    struct rt_ctrl_ctx v1;
+    uint64_t           slot_count;
+    uint32_t           n_submit;
+    uint32_t           api;
+    struct rt_actuation submit[RT_MAX_SUBMIT];
+};
+
+#ifdef __cplusplus
+static_assert(sizeof(struct rt_actuation) == 176, "rt_actuation layout");
+static_assert(__builtin_offsetof(struct rt_ctrl_ctx_v2, slot_count) == 208, "rt_ctrl_ctx_v2 layout");
+static_assert(sizeof(struct rt_ctrl_ctx_v2) == 928, "rt_ctrl_ctx_v2 layout");
 #endif
 
 #endif // EDGERIC_RT_WIRE_H

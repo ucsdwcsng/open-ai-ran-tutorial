@@ -18,6 +18,10 @@
 #   --fifo PRIO  SCHED_FIFO priority of the bridge thread
 #
 # Then start a muApp:  bash scripts/edgeric_muapp.sh start sched --scheduler maxweight
+#
+# EDGERIC_RT_CTRL=mbx selects the slot-mailbox (v2) control codelet, rt_ctrl_mbx.o (rt_deployment_mbx.yaml): the gNB
+# queues the muApp's actions by target TTI and applies them itself. It needs a gNB with the slot mailbox (OCUDU 26.10
+# port, ucsd/edgeric-rt-mailbox). The default, v1, is rt_ctrl.o.
 set -u
 HR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PATH="$HOME/.local/bin:$PATH"
@@ -25,7 +29,12 @@ export KUBECONFIG="${KUBECONFIG:-$(k3d kubeconfig write "${K3D_CLUSTER:-janus-cl
 NS=ran; POD=srs-gnb-du1-0; GC=ocudujbpf
 APPDIR="$HR/jrtc-apps/jrtc_apps/edgeric_rt"
 CODELETS="$HR/jrtc-apps/codelets/edgeric_rt"
-DEPLOY=/apps/edgeric_rt/rt_deployment.yaml
+CTRL="${EDGERIC_RT_CTRL:-v1}"
+case "$CTRL" in
+  v1)  DEPLOY=/apps/edgeric_rt/rt_deployment.yaml;     CTRL_O=rt_ctrl.o ;;
+  mbx) DEPLOY=/apps/edgeric_rt/rt_deployment_mbx.yaml; CTRL_O=rt_ctrl_mbx.o ;;
+  *)   echo "EDGERIC_RT_CTRL must be v1 or mbx"; exit 1 ;;
+esac
 usage() { awk 'NR > 1 && /^#/ {sub(/^# ?/, ""); print; next} NR > 1 {exit}' "$0"; exit "${1:-1}"; }
 
 gx() { timeout "${2:-30}" kubectl exec -n $NS $POD -c $GC -- bash -c "$1"; }
@@ -51,11 +60,15 @@ case "$CMD" in
         *) echo "unknown option $1"; usage ;;
       esac
     done
-    [ -f "$CODELETS/rt_ctrl.o" ] && [ -f "$CODELETS/rt_report.o" ] || {
+    [ -f "$CODELETS/$CTRL_O" ] && [ -f "$CODELETS/rt_report.o" ] || {
       echo "ERROR: codelets not built: bash scripts/edgeric_rt.sh build"; exit 1; }
     gx 'pgrep -x gnb >/dev/null' 15 || { echo "ERROR: no gNB running in $POD/$GC (setup_zmq_chan_demo.sh first)"; exit 1; }
     gx 'grep -aq mac_sched_slot_ctrl /usr/local/bin/gnb' 15 || {
       echo "ERROR: this gNB build has no mac_sched_slot_ctrl hook: rebuild ocudu-jbpf (EdgeRIC-RT hooks)"; exit 1; }
+    if [ "$CTRL" = mbx ]; then
+      gx 'grep -aq mac_sched_slot_control_applied /usr/local/bin/gnb' 15 || {
+        echo "ERROR: this gNB build has no slot mailbox: use EDGERIC_RT_CTRL=v1, or a gNB from ucsd/edgeric-rt-mailbox"; exit 1; }
+    fi
 
     cat > "$APPDIR/bridge.conf" <<EOF
 # EdgeRIC-RT bridge settings, written by scripts/edgeric_rt.sh load. See rt_bridge_app.py.
@@ -65,7 +78,7 @@ cpu = $CPU
 fifo = $FIFO
 stats_s = 5
 EOF
-    echo "== bridge.conf: inline=$INLINE lead=$LEAD cpu=${CPU:--} fifo=$FIFO =="
+    echo "== bridge.conf: inline=$INLINE lead=$LEAD cpu=${CPU:--} fifo=$FIFO, control codelet $CTRL_O =="
 
     echo "== codelets -> $POD/$GC:/codelets/edgeric_rt =="
     gx 'mkdir -p /codelets && rm -rf /codelets/edgeric_rt' 15
@@ -82,20 +95,20 @@ EOF
     echo "== load $DEPLOY =="
     jx ": >/tmp/edgeric_rt_bridge.log; export JRTC_APPS=/apps JBPF_CODELETS=/codelets; /jrtc/out/bin/jrtc-ctl load -c $DEPLOY --log-level error 2>&1 | grep -iE 'error|fatal' | tail -4" 120
     sleep 4
-    gx 'grep -aE "Codelet created and loaded successfully: rt_(ctrl|report)|rt_(ctrl|report).*(fail|error)" /tmp/gnb.log | tail -4 | sed "s/^/  gnb: /"' 15
+    gx 'grep -aE "Codelet created and loaded successfully: rt_(ctrl|report)|rt_(ctrl|report).*(fail|error)" /tmp/gnb.stdout /tmp/gnb.log 2>/dev/null | tail -4 | sed "s/^/  gnb: /"' 15
     kubectl logs -n $NS jrtc-0 -c jrtc --since=1m 2>/dev/null | grep -aE "rt_bridge|Failed to import|Python app terminated|Traceback" | tail -6 | sed 's/^/  jrtc: /'
     ;;
 
   unload)
     jx "export JRTC_APPS=/apps JBPF_CODELETS=/codelets; /jrtc/out/bin/jrtc-ctl unload -c $DEPLOY --log-level error 2>&1 | tail -2" 120
-    gx 'grep -aE "Codelet rt_(ctrl|report) removed" /tmp/gnb.log | tail -2 | sed "s/^/  gnb: /"' 15
+    gx 'grep -aE "Codelet rt_(ctrl|report) removed" /tmp/gnb.stdout /tmp/gnb.log 2>/dev/null | tail -2 | sed "s/^/  gnb: /"' 15
     ;;
 
   status)
     echo "== bridge (jrtc-0:/tmp/edgeric_rt_bridge.log) =="
     jx 'tail -n 4 /tmp/edgeric_rt_bridge.log 2>/dev/null | sed "s/^/  /"' 15
     echo "== gNB codelets =="
-    gx 'grep -aE "Codelet .*rt_(ctrl|report)" /tmp/gnb.log | tail -4 | sed "s/^/  /"' 15
+    gx 'grep -aE "Codelet .*rt_(ctrl|report)" /tmp/gnb.stdout /tmp/gnb.log 2>/dev/null | tail -4 | sed "s/^/  /"' 15
     echo "== errors =="
     kubectl logs -n $NS jrtc-0 -c jrtc --since=10m 2>/dev/null | grep -aE "Traceback|Error|rt_bridge.*fail" | tail -5 | sed 's/^/  /'
     ;;

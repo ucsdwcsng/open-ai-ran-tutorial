@@ -196,8 +196,9 @@ docker build -t gnuradio-broker:local "$REPO_ROOT/broker"
 k3d image import gnuradio-broker:local -c "$CLUSTER"
 bash "$REPO_ROOT/duranta-oai-ue/broker_cpp/build.sh"
 
-# 5b. OCUDU + jbpf gNB (from the submodule, with every hook used here, including the EdgeRIC-RT
-#     slot hooks) -> ocudu-gnb-jbpf:local  (~15 min, clang-18)
+# 5b. OCUDU 26.10 + jbpf gNB (the submodule: Northeastern's ocudu-e3 with the UCSD/TAMU hooks, including the
+#     EdgeRIC-RT slot hooks and slot mailbox; jbpf is its own submodule, pulled by --recursive above)
+#     -> ocudu-gnb-jbpf:local  (~15 min, clang-18)
 ( cd "$REPO_ROOT/ocudu-jbpf" && ./build.sh )
 k3d image import ocudu-gnb-jbpf:local -c "$CLUSTER"
 
@@ -718,7 +719,7 @@ Walkthrough: [`docs/run_system.md`](docs/run_system.md) (§4).
 
 | Path | What |
 |---|---|
-| `ocudu-jbpf/` (submodule) | jbpf-enabled OCUDU gNB source, with the control and EdgeRIC-RT hooks, + `build.sh` + `deploy/` (gNB configs, ephemeral-container patch) |
+| `ocudu-jbpf/` (submodule) | jbpf-enabled OCUDU 26.10 gNB source (ocudu-e3 + the UCSD/TAMU control and EdgeRIC-RT hooks), + `build.sh` + `deploy/` (gNB configs, ephemeral-container patch) |
 | `duranta-oai-ue/` | Duranta OAI `nr-UE` image + ZMQ configs + netns + brokers (C++ `broker_cpp/` and GNU Radio), channel and trace tables (`ue_channel*.conf`, `ue_traces*.conf`), `traces/` (trace library, generator, CQI calibration) |
 | `duranta-oai-ue/duranta-ue/` (submodule) | Duranta OAI `nr-UE` source: ZMQ radio with a per-UE channel model and trace replay |
 | `broker/` | broker container image |

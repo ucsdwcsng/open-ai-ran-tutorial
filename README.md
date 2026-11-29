@@ -203,6 +203,9 @@ bash "$REPO_ROOT/duranta-oai-ue/broker_cpp/build.sh"
 k3d image import ocudu-gnb-jbpf:local -c "$CLUSTER"
 
 # 5c. Duranta OAI nr-UE (ZMQ) -> duranta-nr-ue:local  (from the duranta-ue submodule, as checked out)
+#     OCUDU 26.10 needs the UE to take the HARQ-ACK PUCCH resource from the last DCI (TS 38.213 9.2.3), which the
+#     submodule does. An older image drops HARQ-ACK bits when several UEs are scheduled in every DL slot (14-22% DL
+#     NACK): rebuild it, or set `nof_cell_res_set_configs: 4` (one per UE) under `pucch:` in the gNB config instead.
 docker build -t duranta-nr-ue:local "$REPO_ROOT/duranta-oai-ue"
 k3d image import duranta-nr-ue:local -c "$CLUSTER"
 

@@ -572,6 +572,8 @@ JRTC 'unload -c /apps/edgeric/dl_mcs_deployment.yaml'
 In-place ECN marking of DL DRB segments (in-RAN L4S).
 
 ```bash
+# the gNB's jbpf agent reads the codelet objects from its own /codelets; neither §6c nor --telemetry stages l4span
+kubectl cp "$REPO_ROOT/jrtc-apps/codelets/l4span" ran/srs-gnb-du1-0:/codelets/ -c ocudujbpf
 JRTC 'load -c /apps/l4span/deployment.yaml'
 JRTC 'unload -c /apps/l4span/deployment.yaml'
 ```

@@ -6,7 +6,7 @@
 #   rt_ctrl    on mac_sched_slot_ctrl (CONTROL), from rt_ctrl_mbx.o: the slot-mailbox (v2) intake. It hands the
 #              muApp's actions to the gNB as actuations (target = the action's RANtime, validity = 1 + hold);
 #              the gNB's slot mailbox applies each in exactly its TTI, keeps it for its hold, and reports
-#              outcomes. Needs a gNB with the slot mailbox (ocudu-jbpf on OCUDU 26.10, ucsd/edgeric-rt-mailbox).
+#              outcomes. Needs a gNB with the slot mailbox (ocudu-jbpf on OCUDU 26.10, branch tutorial/26.10).
 #              The bridge xApp and the muApps are the same as with edgeric_rt.yaml (v1).
 #
 # Only one codelet can attach to a control hook. The older asynchronous edgeric_sched / edgeric_mcs sets

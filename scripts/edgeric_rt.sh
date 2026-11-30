@@ -21,7 +21,7 @@
 #
 # EDGERIC_RT_CTRL=mbx selects the slot-mailbox (v2) control codelet, rt_ctrl_mbx.o (rt_deployment_mbx.yaml): the gNB
 # queues the muApp's actions by target TTI and applies them itself. It needs a gNB with the slot mailbox (OCUDU 26.10
-# port, ucsd/edgeric-rt-mailbox). The default, v1, is rt_ctrl.o.
+# port, ocudu-jbpf branch tutorial/26.10). The default, v1, is rt_ctrl.o.
 set -u
 HR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PATH="$HOME/.local/bin:$PATH"
@@ -67,7 +67,7 @@ case "$CMD" in
       echo "ERROR: this gNB build has no mac_sched_slot_ctrl hook: rebuild ocudu-jbpf (EdgeRIC-RT hooks)"; exit 1; }
     if [ "$CTRL" = mbx ]; then
       gx 'grep -aq mac_sched_slot_control_applied /usr/local/bin/gnb' 15 || {
-        echo "ERROR: this gNB build has no slot mailbox: use EDGERIC_RT_CTRL=v1, or a gNB from ucsd/edgeric-rt-mailbox"; exit 1; }
+        echo "ERROR: this gNB build has no slot mailbox: use EDGERIC_RT_CTRL=v1, or a gNB built from ocudu-jbpf tutorial/26.10"; exit 1; }
     fi
 
     cat > "$APPDIR/bridge.conf" <<EOF
